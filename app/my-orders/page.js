@@ -5,6 +5,17 @@ export default function MyOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Map status to progress percentage
+  const getProgress = (status) => {
+    switch (status) {
+      case 'Confirmed': return 25;
+      case 'Shipped': return 50;
+      case 'Out for Delivery': return 75;
+      case 'Delivered': return 100;
+      default: return 0;
+    }
+  };
+
   useEffect(() => {
     const fetchOrders = async (phone) => {
       try {
@@ -45,24 +56,26 @@ export default function MyOrdersPage() {
                   <h3 className="text-xl font-bold text-slate-900">{order.product_name}</h3>
                   <p className="text-sm text-slate-500 mt-2 font-mono">Payment ID: {order.razorpay_payment_id}</p>
                 </div>
-                <span className="px-4 py-1.5 bg-green-50 text-green-700 rounded-full text-xs font-black uppercase tracking-wider border border-green-200">
+                <span className="px-4 py-1.5 bg-blue-50 text-blue-700 rounded-full text-xs font-black uppercase tracking-wider border border-blue-200">
                   {order.status || "Confirmed"}
                 </span>
               </div>
               
               <div className="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between">
-                {/* TRACK ORDER BUTTON */}
                 <button 
                   onClick={() => window.location.href = `/order-tracking?payment_id=${order.razorpay_payment_id}`}
-                  className="px-6 py-2 bg-blue-600 text-white text-xs font-black rounded-full hover:bg-blue-700 transition-all active:scale-95 shadow-lg shadow-blue-500/20"
+                  className="px-6 py-2 bg-slate-900 text-white text-xs font-black rounded-full hover:bg-slate-800 transition-all active:scale-95"
                 >
                   TRACK ORDER
                 </button>
                 
                 <div className="flex items-center gap-3">
-                  <p className="text-xs font-bold text-slate-400 uppercase">Status updated</p>
+                  <p className="text-xs font-bold text-slate-400 uppercase">{order.status || "Confirmed"}</p>
                   <div className="h-2 w-24 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-green-500 w-full"></div>
+                      <div 
+                        className="h-full bg-blue-600 transition-all duration-500" 
+                        style={{ width: `${getProgress(order.status)}%` }}
+                      ></div>
                   </div>
                 </div>
               </div>

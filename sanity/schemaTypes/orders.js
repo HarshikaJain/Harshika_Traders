@@ -3,10 +3,10 @@ export default {
   title: 'Orders',
   type: 'document',
   fields: [
-    { name: 'customerPhone', title: 'Customer Phone', type: 'string' },
     { name: 'productName', title: 'Product Name', type: 'string' },
-    { name: 'status', title: 'Status', type: 'string', options: { list: ['Confirmed', 'Shipped', 'Delivered'] } },
-    { name: 'razorpayPaymentId', title: 'Payment ID', type: 'string' },
-    { name: 'createdAt', title: 'Booking Date', type: 'datetime' }
-  ]
-}
+    { name: 'customerPhone', title: 'Customer Phone', type: 'string' },
+    { name: 'status', title: 'Status', type: 'string', options: { list: ['Confirmed', 'Shipped', 'Out for Delivery', 'Delivered'] } },
+    { name: 'paymentId', title: 'Payment ID', type: 'string' },
+    { name: 'bookingDate', title: 'Booking Date', type: 'datetime' },
+  ],
+};

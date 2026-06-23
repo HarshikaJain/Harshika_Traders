@@ -17,16 +17,23 @@ function TrackingContent() {
   const steps = ['Confirmed', 'Shipped', 'Out for Delivery', 'Delivered'];
 
   useEffect(() => {
-    if (paymentId) {
-      supabase.from('orders').select('*').eq('razorpay_payment_id', paymentId).single()
-        .then(({ data }) => { setOrder(data); setLoading(false); });
-    }
-  }, [paymentId]);
+  if (paymentId) {
+    supabase.from('orders').select('*').eq('razorpay_payment_id', paymentId).single()
+      .then(({ data, error }) => {
+        console.log("Fetched Data:", data); // Check your Browser Console (F12)
+        if (error) console.error(error);
+        setOrder(data); 
+        setLoading(false); 
+      });
+  }
+}, [paymentId]);
 
   if (loading) return <div className="text-center pt-32">Loading...</div>;
   if (!order) return <div className="text-center pt-32">Order not found.</div>;
 
-  const currentStepIndex = steps.indexOf(order.status || 'Confirmed');
+  const currentStepIndex = steps.findIndex(
+  (s) => s.toLowerCase().trim() === (order.status || 'Confirmed').toLowerCase().trim()
+);
 
   return (
     <main className="min-h-screen bg-slate-50 pt-32 px-6 pb-20">
