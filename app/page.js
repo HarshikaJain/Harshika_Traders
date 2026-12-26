@@ -5,10 +5,17 @@ import Link from 'next/link';
 
 // Fetch both targets safely in parallel
 async function getHomeData() {
-  const productQuery = `*[_type == "product"] | order(_createdAt desc) {
-    _id, title, brand, category, slug, images, variants
-  }`;
-  
+  const query = `*[ _type in ["product", "accessory", "bluetooth", "laptop", "tv", "ac", "cooler", "watch"] ] | order(_createdAt desc) {
+  _id, 
+  "title": coalesce(title, name), 
+  brand, 
+  category, 
+  slug, 
+  images, 
+  variants,
+  "type": _type
+}`;
+
   const bannerQuery = `*[_type == "banner" && isActive == true] {
     _id,
     title,
@@ -17,7 +24,7 @@ async function getHomeData() {
   }`;
 
   const [products, banners] = await Promise.all([
-    client.fetch(productQuery, {}, { cache: 'no-store' }),
+    client.fetch(query, {}, { cache: 'no-store' }),
     client.fetch(bannerQuery, {}, { cache: 'no-store' })
   ]);
 
@@ -96,8 +103,9 @@ export default async function HomePage() {
                 <div>
                   <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-blue-400">{product.brand || "Brand"}</span>
                   <h3 className="font-bold text-slate-900 dark:text-white text-base mt-0.5 line-clamp-1">{product.title}</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">{product.category || "Mobile"}</p>
-                </div>
+<p className="text-xs text-slate-400 mt-0.5 capitalize">
+  {product.type === 'product' ? 'Product' : product.type}
+</p>                </div>
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between">
                   <span className="text-base font-bold text-slate-900 dark:text-white">
                     {displayPrice ? `₹${displayPrice.toLocaleString('en-IN')}` : 'TBD'}

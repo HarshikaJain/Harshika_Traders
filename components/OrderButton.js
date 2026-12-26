@@ -26,7 +26,7 @@ export default function OrderButton({ productName, productPrice, customerDetails
         description: productName,
         order_id: data.orderId,
         handler: async function (response) {
-          // 3. Verify and Save - Passing customerDetails here
+          // 3. Verify and Save - Including Name and Phone
           const verifyRes = await fetch('/api/verify-payment', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -35,7 +35,8 @@ export default function OrderButton({ productName, productPrice, customerDetails
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
               productTitle: productName,
-              // Sending phone from the customerDetails prop
+              // Sending both Name and Phone from the customerDetails prop
+              customerName: customerDetails?.customerName,
               customerPhone: customerDetails?.customerPhone, 
             }),
           });

@@ -10,7 +10,8 @@ const supabase = createClient(
 export async function POST(request) {
   try {
     const body = await request.json();
-
+    console.log("DEBUG: Received Payload from Frontend:", body);
+    
     // 1. Prepare the data object
     const orderData = {
       _type: 'order',
