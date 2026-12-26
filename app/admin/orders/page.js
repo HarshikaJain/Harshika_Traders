@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { client } from '../../../sanity/lib/client';
 
 const STATUS_OPTIONS = [
   'Pending',
@@ -24,9 +23,17 @@ const STATUS_COLORS = {
   Cancelled: 'bg-red-100 text-red-800',
 };
 
+const PAYMENT_COLORS = {
+  Paid: 'bg-green-100 text-green-800',
+  Pending: 'bg-yellow-100 text-yellow-800',
+  Failed: 'bg-red-100 text-red-800',
+  Refunded: 'bg-slate-200 text-slate-800',
+};
+
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
 
   useEffect(() => {
@@ -35,11 +42,16 @@ export default function AdminOrders() {
 
   const fetchAll = async () => {
     try {
-      const query = `*[_type == "order"] | order(bookingDate desc)`;
-      const data = await client.fetch(query);
-      setOrders(data || []);
-    } catch (error) {
-      console.error('Sanity Fetch Error:', error);
+      const res = await fetch('/api/admin/orders', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not load orders');
+        return;
+      }
+      setOrders(data.orders || []);
+    } catch (err) {
+      console.error('Fetch Error:', err);
+      setError('Network error while loading orders');
     } finally {
       setLoading(false);
     }
@@ -72,6 +84,7 @@ export default function AdminOrders() {
   };
 
   if (loading) return <div className="p-10">Loading orders...</div>;
+  if (error) return <div className="p-10 text-red-600 font-semibold">{error}</div>;
 
   return (
     <div className="p-10 bg-slate-50 min-h-screen">
@@ -82,6 +95,12 @@ export default function AdminOrders() {
         <div className="grid gap-4">
           {orders.map((o) => {
             const currentStatus = o.status || 'Pending';
+            const paymentStatus = o.paymentStatus || 'Pending';
+            const amountRs =
+              typeof o.expectedAmountPaise === 'number'
+                ? `₹${(o.expectedAmountPaise / 100).toLocaleString('en-IN')}`
+                : null;
+
             return (
               <div
                 key={o._id}
@@ -91,10 +110,24 @@ export default function AdminOrders() {
                   <p className="font-bold text-lg">{o.productName || 'No Product Name'}</p>
                   <p className="text-sm text-slate-500">
                     Customer: {o.customerName || 'N/A'} | Phone: {o.customerPhone || 'N/A'}
+                    {amountRs ? ` | Amount: ${amountRs}` : ''}
                   </p>
+                  {o.paymentId && (
+                    <p className="text-xs text-slate-400 mt-1">
+                      Payment ID: {o.paymentId}
+                    </p>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                      PAYMENT_COLORS[paymentStatus] || 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    Payment: {paymentStatus}
+                  </span>
+
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold ${
                       STATUS_COLORS[currentStatus] || 'bg-slate-100 text-slate-700'
