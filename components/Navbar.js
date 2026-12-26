@@ -1,14 +1,19 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useStore } from '../context/StoreContext';
 
 export default function Navbar() {
+  const router = useRouter();
+  const { cartCount, wishlist } = useStore();
+
   const [isCatOpen, setIsCatOpen] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
 
-  const categories = ["Mobile", "TV", "AC", "Cooler", "Bluetooth devices", "Watch", "Hp laptop"];
+  const categories = ["Mobile", "TV", "AC", "Cooler", "Bluetooth devices", "Watch", "Accessories", "Hp laptop"];
   const navLinks = [
     { name: 'Home', href: '/' },
     { name: 'About Us', href: '/aboutus' },
@@ -83,8 +88,8 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* RIGHT: SEARCH ICON & NAVS (3 Dots) */}
-          <div className="flex items-center gap-4">
+          {/* RIGHT: SEARCH, SAVED, CART & NAVS (3 Dots) */}
+          <div className="flex items-center gap-3 md:gap-4">
             <div className="relative flex items-center" onClick={(e) => e.stopPropagation()}>
               {isSearchOpen && (
                 <input 
@@ -96,7 +101,7 @@ export default function Navbar() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       closeAll();
-                      window.location.href = `/search?q=${encodeURIComponent(query)}`;
+                      router.push(`/search?q=${encodeURIComponent(query)}`);
                     }
                   }}
                 />
@@ -113,6 +118,30 @@ export default function Navbar() {
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                closeAll();
+                router.push('/wishlist');
+              }}
+              className="hidden sm:inline-block text-sm font-bold text-slate-700 hover:text-blue-600 cursor-pointer"
+            >
+              Saved ({wishlist.length})
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                closeAll();
+                router.push('/cart');
+              }}
+              className="text-sm font-bold text-slate-700 hover:text-blue-600 cursor-pointer"
+            >
+              Cart ({cartCount})
+            </button>
+
             <button
               type="button"
               onClick={(e) => {

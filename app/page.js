@@ -6,15 +6,17 @@ import Link from 'next/link';
 // Fetch both targets safely in parallel
 async function getHomeData() {
   const query = `*[ _type in ["product", "accessory", "bluetooth", "laptop", "tv", "ac", "cooler", "watch"] ] | order(_createdAt desc) {
-  _id, 
-  "title": coalesce(title, name), 
-  brand, 
-  category, 
-  slug, 
-  images, 
-  variants,
-  "type": _type
-}`;
+    _id, 
+    "title": coalesce(title, name), 
+    brand, 
+    category, 
+    slug, 
+    price,
+    image,
+    images, 
+    variants,
+    "type": _type
+  }`;
 
   const bannerQuery = `*[_type == "banner" && isActive == true] {
     _id,
@@ -82,14 +84,19 @@ export default async function HomePage() {
             const baseVariant = product.variants && product.variants[0];
             const baseColor = baseVariant?.colors && baseVariant.colors[0];
 
-            // 1. Resolve fallback image: Try root product image, then fall back to color configuration image
-            let imageAsset = product.images && product.images[0];
-            if (!imageAsset && baseColor?.colorImages && baseColor.colorImages[0]) {
-              imageAsset = baseColor.colorImages[0];
-            }
+            // 1. Resolve fallback image: single image -> images array -> variant color image
+            const imageAsset =
+              product.image ||
+              product.images?.[0] ||
+              baseColor?.colorImages?.[0] ||
+              null;
 
-            // 2. Resolve fallback price: Extract nested color configuration price point
-            const displayPrice = baseVariant?.price || baseColor?.price;
+            // 2. Resolve fallback price: root price -> variant price -> color price
+            const displayPrice =
+              product.price ??
+              baseVariant?.price ??
+              baseColor?.price ??
+              null;
 
             return (
               <div key={product._id} className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-4 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
@@ -101,14 +108,17 @@ export default async function HomePage() {
                   )}
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-blue-400">{product.brand || "Brand"}</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-blue-400">
+                    {product.brand || (product.type === 'product' ? 'Mobile' : product.type)}
+                  </span>
                   <h3 className="font-bold text-slate-900 dark:text-white text-base mt-0.5 line-clamp-1">{product.title}</h3>
-<p className="text-xs text-slate-400 mt-0.5 capitalize">
-  {product.type === 'product' ? 'Product' : product.type}
-</p>                </div>
+                  <p className="text-xs text-slate-400 mt-0.5 capitalize">
+                    {product.type === 'product' ? 'Product' : product.type}
+                  </p>
+                </div>
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between">
                   <span className="text-base font-bold text-slate-900 dark:text-white">
-                    {displayPrice ? `₹${displayPrice.toLocaleString('en-IN')}` : 'TBD'}
+                    {displayPrice != null ? `₹${Number(displayPrice).toLocaleString('en-IN')}` : 'TBD'}
                   </span>
                   {product.slug?.current && (
                     <Link href={`/products/${product.slug.current}`} className="bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 font-bold text-xs px-3 py-2 rounded-xl">

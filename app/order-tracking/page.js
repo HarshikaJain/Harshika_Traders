@@ -1,71 +1,118 @@
 'use client';
 import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
+const STAGES = ['Confirmed', 'Shipped', 'Out for Delivery', 'Delivered'];
 
 function TrackingContent() {
   const searchParams = useSearchParams();
-  const paymentId = searchParams.get('payment_id');
+  const paymentId = searchParams.get('payment_id')?.trim() || '';
+
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  const steps = ['Confirmed', 'Shipped', 'Out for Delivery', 'Delivered'];
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
-  if (paymentId) {
-    supabase.from('orders').select('*').eq('razorpay_payment_id', paymentId).single()
-      .then(({ data, error }) => {
-        console.log("Fetched Data:", data); // Check your Browser Console (F12)
-        if (error) console.error(error);
-        setOrder(data); 
-        setLoading(false); 
-      });
+    let active = true;
+
+    async function loadOrder() {
+      if (!paymentId) {
+        setErrorMsg('Missing payment ID.');
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await fetch(
+          `/api/get-orders?payment_id=${encodeURIComponent(paymentId)}`,
+          { cache: 'no-store' }
+        );
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          throw new Error(data?.error || `Request failed (${res.status})`);
+        }
+
+        const matched =
+          data.order ||
+          (Array.isArray(data.orders)
+            ? data.orders.find((o) => o.razorpay_payment_id === paymentId) || data.orders[0]
+            : null);
+
+        if (active) {
+          setOrder(matched || null);
+          if (!matched) setErrorMsg('Order not found for this payment ID.');
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : JSON.stringify(err) || 'Failed to load order';
+        console.error('Order tracking fetch error:', msg);
+        if (active) setErrorMsg(msg);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadOrder();
+    return () => {
+      active = false;
+    };
+  }, [paymentId]);
+
+  if (loading) {
+    return <div className="pt-32 text-center font-bold text-slate-400">LOADING TRACKING...</div>;
   }
-}, [paymentId]);
 
-  if (loading) return <div className="text-center pt-32">Loading...</div>;
-  if (!order) return <div className="text-center pt-32">Order not found.</div>;
+  if (!order) {
+    return (
+      <div className="max-w-2xl mx-auto pt-32 px-6 text-center">
+        <p className="font-bold text-slate-700">{errorMsg || 'Order not found.'}</p>
+      </div>
+    );
+  }
 
-  const currentStepIndex = steps.findIndex(
-  (s) => s.toLowerCase().trim() === (order.status || 'Confirmed').toLowerCase().trim()
-);
+  const currentIdx = Math.max(0, STAGES.indexOf(order.status || 'Confirmed'));
 
   return (
-    <main className="min-h-screen bg-slate-50 pt-32 px-6 pb-20">
-      <div className="max-w-md mx-auto bg-white p-8 rounded-[2rem] shadow-sm border border-slate-100">
-        <h1 className="text-xl font-black mb-6">ORDER DETAILS</h1>
-        <div className="bg-slate-50 p-4 rounded-xl mb-8 text-sm">
-          <p className="font-bold">{order.product_name}</p>
-          <p className="text-slate-500 mt-1">Booked at: {new Date(order.created_at).toLocaleString()}</p>
+    <div className="max-w-3xl mx-auto pt-32 px-6 pb-20">
+      <h1 className="text-3xl font-black text-slate-900 mb-2">Order Tracking</h1>
+      <p className="text-sm font-mono text-slate-500 mb-8">Payment ID: {order.razorpay_payment_id}</p>
+
+      <div className="bg-white p-8 rounded-3xl border border-slate-200 space-y-6">
+        <div className="flex justify-between items-start gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">{order.product_name}</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              {order.customer_name} • {order.customer_phone}
+            </p>
+          </div>
+          <span className="px-4 py-1.5 bg-blue-50 text-blue-700 rounded-full text-xs font-black uppercase border border-blue-200">
+            {order.status || 'Confirmed'}
+          </span>
         </div>
 
-        <h2 className="text-lg font-black mb-6">TRACKING STATUS</h2>
-        <div className="relative border-l-2 border-slate-200 ml-3 space-y-8">
-          {steps.map((step, index) => {
-            const isCompleted = index <= currentStepIndex;
-            return (
-              <div key={step} className="relative pl-8">
-                {/* Green Circle Indicator */}
-                <div className={`absolute -left-[9px] top-0 w-4 h-4 rounded-full border-2 border-white flex items-center justify-center ${isCompleted ? 'bg-green-500' : 'bg-slate-200'}`}>
-                  {isCompleted && <svg className="w-2 h-2 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M0 11l2-2 5 5L18 3l2 2L7 18z"/></svg>}
-                </div>
-                <div className={isCompleted ? 'text-green-600 font-bold' : 'text-slate-400'}>
-                  {step}
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-100">
+          {STAGES.map((stage, idx) => (
+            <div
+              key={stage}
+              className={`p-3 rounded-2xl border text-xs font-bold ${
+                idx <= currentIdx
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-slate-50 text-slate-400 border-slate-200'
+              }`}
+            >
+              {stage}
+            </div>
+          ))}
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 
 export default function OrderTrackingPage() {
-  return <Suspense><TrackingContent /></Suspense>;
+  return (
+    <Suspense fallback={<div className="pt-32 text-center font-bold text-slate-400">LOADING...</div>}>
+      <TrackingContent />
+    </Suspense>
+  );
 }

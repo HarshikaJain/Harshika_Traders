@@ -1,7 +1,13 @@
 "use client";
 import Script from "next/script";
 
-export default function OrderButton({ productName, productPrice, customerDetails }) {
+export default function OrderButton({
+  productName,
+  productPrice,
+  items,
+  customerDetails,
+  onSuccess,
+}) {
   const handlePayment = async () => {
     if (typeof window === 'undefined' || !window.Razorpay) {
       alert("Payment gateway is loading...");
@@ -26,7 +32,7 @@ export default function OrderButton({ productName, productPrice, customerDetails
         description: productName,
         order_id: data.orderId,
         handler: async function (response) {
-          // 3. Verify and Save - Including Name and Phone
+          // 3. Verify and Save - Including Name, Phone, and multi-item Cart
           const verifyRes = await fetch('/api/verify-payment', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -35,16 +41,20 @@ export default function OrderButton({ productName, productPrice, customerDetails
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
               productTitle: productName,
-              // Sending both Name and Phone from the customerDetails prop
+              items: items || null,
               customerName: customerDetails?.customerName,
-              customerPhone: customerDetails?.customerPhone, 
+              customerPhone: customerDetails?.customerPhone,
             }),
           });
 
           const result = await verifyRes.json();
           if (result.success) {
-            alert("Payment Successful! Order saved.");
-            window.location.href = "/my-orders";
+            if (onSuccess) {
+              onSuccess(result);
+            } else {
+              alert("Payment Successful! Order saved.");
+              window.location.href = "/my-orders";
+            }
           } else {
             alert("Payment verified but failed to save to database. Contact support.");
           }
@@ -63,11 +73,11 @@ export default function OrderButton({ productName, productPrice, customerDetails
   return (
     <>
       <Script src="https://checkout.razorpay.com/v1/checkout.js" />
-      <button 
+      <button
         onClick={handlePayment}
         className="w-full py-4 bg-green-600 text-white rounded-2xl font-black hover:bg-green-700 transition-colors"
       >
-        Pay ₹{productPrice} and Confirm Order
+        Pay ₹{Number(productPrice || 0).toLocaleString('en-IN')} and Confirm Order
       </button>
     </>
   );

@@ -1,17 +1,43 @@
 import { sanityFetch } from '../../../sanity/lib/live';
 import ProductCard from '../../../components/ProductCard';
 
+const CATEGORY_TO_TYPE = {
+  mobile: 'product',
+  accessory: 'accessory',
+  accessories: 'accessory',
+  'bluetooth devices': 'bluetooth',
+  bluetooth: 'bluetooth',
+  'hp laptop': 'laptop',
+  laptop: 'laptop',
+  tv: 'tv',
+  ac: 'ac',
+  cooler: 'cooler',
+  watch: 'watch',
+};
+
 export default async function CategoryPage({ params }) {
   // Await params in Next.js Server Components
   const { slug } = await params;
   const categorySlug = decodeURIComponent(slug);
+  const mappedType = CATEGORY_TO_TYPE[categorySlug.toLowerCase()] || '';
 
-  // Fetch products from Sanity matching the category with the updated schema structure
+  // Fetch products across all 8 schemas matching either category string or _type
   const { data: products } = await sanityFetch({
-    query: `*[_type == "product" && category == $categorySlug] | order(_id desc) {
+    query: `*[
+      _type in ["product", "accessory", "bluetooth", "laptop", "tv", "ac", "cooler", "watch"]
+      && (
+        lower(coalesce(category, "")) == lower($categorySlug) ||
+        ($mappedType != "" && _type == $mappedType)
+      )
+    ] | order(_createdAt desc) {
       _id,
-      title,
+      _type,
+      "title": coalesce(title, name),
+      name,
+      brand,
       slug,
+      price,
+      image,
       images,
       rating,
       category,
@@ -19,10 +45,29 @@ export default async function CategoryPage({ params }) {
         configuration,
         price,
         originalPrice,
-        isAvailable
+        isAvailable,
+        colors[]{
+          price,
+          colorImages
+        }
       }
     }`,
-    params: { categorySlug }
+    params: { categorySlug, mappedType }
+  });
+
+  // Normalize image & price fallbacks before passing to ProductCard
+  const normalizedProducts = (products || []).map((p) => {
+    const baseVariant = p.variants?.[0];
+    const baseColor = baseVariant?.colors?.[0];
+    const imageAsset = p.image || p.images?.[0] || baseColor?.colorImages?.[0] || null;
+    const displayPrice = p.price ?? baseVariant?.price ?? baseColor?.price ?? null;
+
+    return {
+      ...p,
+      image: p.image || imageAsset,
+      images: p.images?.length ? p.images : imageAsset ? [imageAsset] : [],
+      price: displayPrice,
+    };
   });
 
   return (
@@ -33,13 +78,13 @@ export default async function CategoryPage({ params }) {
             {categorySlug}
           </h1>
           <p className="text-slate-500 font-bold mt-2 uppercase tracking-widest text-sm">
-            {products?.length || 0} Products Found
+            {normalizedProducts.length} Products Found
           </p>
         </div>
 
-        {products && products.length > 0 ? (
+        {normalizedProducts.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {products.map((product) => (
+            {normalizedProducts.map((product) => (
               <ProductCard key={product._id} product={product} />
             ))}
           </div>
